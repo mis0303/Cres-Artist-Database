@@ -3,7 +3,7 @@
 Internal portal + installable app for the **CRES artist master database** (Google Sheet).
 
 - **Search** artists across all categories — name, band, city, act type, remarks
-- **Filter** by category, city, budget, status (cost updated / follow-up), phone / link / photo / video
+- **Filter** by category, city, budget, status (cost updated / follow-up), phone / link / photo / video, and gender (Male / Female / Group)
 - **Shortlist** artists and copy the list for WhatsApp / mail (with or without contacts)
 - **Add artist** from a form — written to the right tab, right below the last entry, with the next Sr no
 - **✎ Edit** an artist right in the portal (only changed fields are written; every edit is noted on the cell and in an `Edit Log` tab) — **Sheet ↗** opens the exact cell
@@ -50,6 +50,10 @@ Installable app (GitHub Pages) ← index.html + manifest.json + sw.js + icons/
 
 Saving alone does **not** update the live link — always deploy a *New version*.
 Using "New version" keeps the same URL, so the app needs no change.
+
+## Gender
+
+Each tab has a **Gender** column (dropdown: Male / Female / Group). The portal shows it on the card, filters by it, and the Add / Edit form has the same dropdown. Rows left empty show under *Gender not set*.
 
 ## Photos and videos
 

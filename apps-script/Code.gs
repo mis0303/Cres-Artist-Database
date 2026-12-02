@@ -31,6 +31,7 @@ const TABS = [
 
 // Header keywords -> field. First match wins, so the order matters.
 const FIELD_RULES = [
+  ['gender',   /gender|^\s*sex\s*$/i],
   ['manager',  /manager/i],
   ['email',    /e-?mail/i],
   ['instagram',/insta/i],
@@ -236,6 +237,7 @@ function normalizeTab_(values, cfg, gid, richLinks) {
       cities: cityKeys_(get(row, 'city')),
       language: get(row, 'language'),
       type: get(row, 'type'),
+      gender: normGender_(get(row, 'gender')),
       phones: extractPhones_(phoneRaw),
       phoneRaw: phoneRaw,
       managerRaw: managerRaw,
@@ -418,7 +420,17 @@ function statusOf_(remarks, costRaw) {
 /* ======================= ADD ARTIST (frontend -> sheet) ======================= */
 
 // Input type for each form field
-const FIELD_KIND = { link: 'url', instagram: 'url', youtube: 'url', website: 'url', email: 'email', cost: 'cost', remarks: 'textarea', bio: 'textarea', phone: 'phone', phone2: 'phone', manager: 'text' };
+const FIELD_KIND = { link: 'url', instagram: 'url', youtube: 'url', website: 'url', email: 'email', cost: 'cost', remarks: 'textarea', bio: 'textarea', phone: 'phone', phone2: 'phone', manager: 'text', gender: 'select' };
+const GENDERS = ['Male', 'Female', 'Group'];
+/** 'm', 'MALE ', 'band' ... -> Male / Female / Group, anything else -> '' */
+function normGender_(v) {
+  const s = String(v || '').trim().toLowerCase();
+  if (!s) return '';
+  if (/^(m|male|man|boy|gents?)$/.test(s)) return 'Male';
+  if (/^(f|female|woman|girl|ladies|lady)$/.test(s)) return 'Female';
+  if (/^(g|group|band|duo|trio|troupe|crew|team)$/.test(s)) return 'Group';
+  return '';
+}
 
 /** Form per category: that tab's real headers + suggestions. */
 function getFormSchema() {
@@ -466,6 +478,7 @@ function buildSchema_(values, cfg) {
       }
       options = Object.keys(seen).sort((a, b) => seen[b] - seen[a]).slice(0, 40);
     }
+    if (key === 'gender') options = GENDERS.slice();
     fields.push({ key: key, col: c, label: String(hm.header[c]).trim(), kind: FIELD_KIND[key] || 'text', options: options });
   });
   fields.sort((a, b) => a.col - b.col);
@@ -549,6 +562,11 @@ function cleanData_(data) {
     }
   }
   if (clean.city) clean.city = cleanCity_(clean.city);
+  if (clean.gender) {
+    const g = normGender_(clean.gender);
+    if (!g) return { error: 'Gender must be Male, Female or Group', field: 'gender' };
+    clean.gender = g;
+  }
   if (clean.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.email)) return { error: 'Email looks wrong (e.g. name@example.com)', field: 'email' };
   ['instagram', 'youtube', 'website'].forEach(k => { if (clean[k]) clean[k] = cleanUrl_(clean[k], k); });
   return { clean: clean };
@@ -1212,4 +1230,4 @@ function renamePhotoKey_(ss, tab, oldName, newName) {
 }
 
 // For local Node tests (ignored by Apps Script)
-if (typeof module !== 'undefined') module.exports = { buildVideoList_, ytId_, isYtChannel_, parseVids_, planEdit_, cleanData_, pickLinks_, readPhotoMap_, planPhotoRows_, parseSlideLink_, driveId_, photoKey_, attachPhotos_, PH, PHOTO_HEADERS, checkPhone_, cleanCity_, allCities_, normalizeTab_, parseCost_, extractPhones_, TABS, buildSchema_, planInsert_, mapHeader_ };
+if (typeof module !== 'undefined') module.exports = { normGender_, buildVideoList_, ytId_, isYtChannel_, parseVids_, planEdit_, cleanData_, pickLinks_, readPhotoMap_, planPhotoRows_, parseSlideLink_, driveId_, photoKey_, attachPhotos_, PH, PHOTO_HEADERS, checkPhone_, cleanCity_, allCities_, normalizeTab_, parseCost_, extractPhones_, TABS, buildSchema_, planInsert_, mapHeader_ };

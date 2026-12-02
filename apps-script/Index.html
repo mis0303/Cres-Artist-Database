@@ -202,6 +202,13 @@
       <option value="video">Has video</option>
       <option value="nophoto">No photo yet</option>
     </select>
+    <select id="gender">
+      <option value="">Any gender</option>
+      <option value="Male">Male</option>
+      <option value="Female">Female</option>
+      <option value="Group">Group / Band</option>
+      <option value="none">Gender not set</option>
+    </select>
     <select id="sort">
       <option value="sheet">Sheet order</option>
       <option value="name">Name A–Z</option>
@@ -324,12 +331,13 @@ const STATUS = { verified: '✓ Updated 2026', followup: 'Follow-up', unverified
 
 function filtered() {
   const q = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const city = $('city').value, bud = $('budget').value, st = $('status').value, has = $('has').value;
+  const city = $('city').value, bud = $('budget').value, st = $('status').value, has = $('has').value, gen = $('gender').value;
   let list = ALL.filter(a => {
     if (ONLY_SEL && !SEL.has(a.id)) return false;
     if (CAT && a.cat !== CAT) return false;
     if (city === '__none' ? a.cities.length : city && a.cities.indexOf(city) < 0) return false;
     if (st && a.status !== st) return false;
+    if (gen && (gen === 'none' ? a.gender : a.gender !== gen)) return false;
     if (has === 'phone' && !a.phones.length && !a.managerPhones.length) return false;
     if (has === 'link' && !a.link) return false;
     if (has === 'photo' && !(a.photo || a.photoId)) return false;
@@ -341,7 +349,7 @@ function filtered() {
       if (a.costMin == null || a.costMin > hi || a.costMax < lo) return false;
     }
     if (q.length) {
-      const hay = [a.name, a.company, a.city, a.type, a.language, a.cat, a.remarks, a.costRaw, a.extra, a.phoneRaw, a.managerRaw, a.email, a.bio, (a.videos || []).map(v => v.title).join(' ')].join(' ').toLowerCase();
+      const hay = [a.name, a.company, a.city, a.type, a.language, a.cat, a.remarks, a.costRaw, a.extra, a.phoneRaw, a.managerRaw, a.email, a.bio, a.gender, (a.videos || []).map(v => v.title).join(' ')].join(' ').toLowerCase();
       if (!q.every(w => hay.indexOf(w) >= 0)) return false;
     }
     return true;
@@ -414,6 +422,7 @@ function card(a) {
     +   '<div class="who"><div class="nm">' + esc(a.name) + '</div>'
     +     (sub ? '<div class="sub">' + sub + '</div>' : '')
     +     '<div class="tags"><span class="tag">' + esc(a.cat) + '</span>'
+    +       (a.gender ? '<span class="sub">' + ({ Male: '♂ Male', Female: '♀ Female', Group: '👥 Group' }[a.gender]) + '</span>' : '')
     +       (a.city ? '<span class="sub">📍 ' + esc(a.city) + '</span>' : '')
     +       '<span class="st ' + a.status + '">' + STATUS[a.status] + '</span></div></div>'
     +   '<button class="pick" data-pick="' + a.id + '" title="Shortlist">' + (SEL.has(a.id) ? '✓' : '+') + '</button></div>'
@@ -490,7 +499,7 @@ function shortlistText(internal) {
 
 // Events
 $('q').addEventListener('input', () => { clearTimeout(renderTimer); renderTimer = setTimeout(render, 120); });
-['city', 'budget', 'status', 'has', 'sort'].forEach(id => $(id).addEventListener('change', render));
+['city', 'budget', 'status', 'has', 'gender', 'sort'].forEach(id => $(id).addEventListener('change', render));
 $('cats').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; CAT = c.dataset.c; render(); });
 $('grid').addEventListener('click', e => {
   const b = e.target.closest('[data-pick]'); if (!b) return;
@@ -499,7 +508,7 @@ $('grid').addEventListener('click', e => {
   const cardEl = b.closest('.card'); cardEl.classList.toggle('sel', SEL.has(id)); b.textContent = SEL.has(id) ? '✓' : '+';
   updateBar();
 });
-$('reset').onclick = () => { $('q').value = ''; ['city', 'budget', 'status', 'has'].forEach(id => $(id).value = ''); $('sort').value = 'sheet'; CAT = ''; ONLY_SEL = false; render(); };
+$('reset').onclick = () => { $('q').value = ''; ['city', 'budget', 'status', 'has', 'gender'].forEach(id => $(id).value = ''); $('sort').value = 'sheet'; CAT = ''; ONLY_SEL = false; render(); };
 $('refresh').onclick = () => load(true);
 $('copyWa').onclick = () => copy(shortlistText(false));
 $('copyInt').onclick = () => copy(shortlistText(true));
@@ -509,7 +518,7 @@ document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTARE
 
 /* ===================== ADD ARTIST ===================== */
 let SCHEMA = null;
-const FIELD_ORDER = ['name','company','type','language','city','phone','phone2','manager','email','cost','link','instagram','youtube','website','bio','remarks'];
+const FIELD_ORDER = ['name','gender','company','type','language','city','phone','phone2','manager','email','cost','link','instagram','youtube','website','bio','remarks'];
 const FIELD_HELP = {
   name: 'Artist name', company: 'Band / company / agency',
   phone: 'India: 10 digits (+91 is fine). Outside India: + country code, e.g. +971 50 123 4567', phone2: 'Second contact (optional) — same rule',
@@ -585,9 +594,11 @@ function fillFields() {
     const wide = f.kind === 'textarea' || f.key === 'link' || f.key === 'manager';
     const hasCo = t.fields.some(x => x.key === 'company'), hasNm = t.fields.some(x => x.key === 'name');
     const req = (f.key === 'name' && !hasCo) || (f.key === 'company' && !hasNm);
-    const list = f.options.length ? ' list="dl_' + f.key + '"' : '';
-    const dl = f.options.length ? '<datalist id="dl_' + f.key + '">' + f.options.map(o => '<option value="' + esc(o) + '">').join('') + '</datalist>' : '';
-    const input = f.kind === 'textarea'
+    const list = f.options.length && f.kind !== 'select' ? ' list="dl_' + f.key + '"' : '';
+    const dl = f.options.length && f.kind !== 'select' ? '<datalist id="dl_' + f.key + '">' + f.options.map(o => '<option value="' + esc(o) + '">').join('') + '</datalist>' : '';
+    const input = f.kind === 'select'
+      ? '<select id="' + id + '" data-k="' + f.key + '"><option value="">— Select —</option>' + f.options.map(o => '<option>' + esc(o) + '</option>').join('') + '</select>'
+      : f.kind === 'textarea'
       ? '<textarea id="' + id + '" data-k="' + f.key + '"></textarea>'
       : '<input id="' + id + '" data-k="' + f.key + '"' + list + (f.kind === 'phone' ? ' inputmode="tel"' : f.kind === 'email' ? ' type="email" inputmode="email"' : f.kind === 'url' ? ' inputmode="url"' : '') + (req ? ' required' : '') + '>';
     return '<div class="f' + (wide ? ' wide' : '') + '"><label><b>' + esc(f.label) + '</b>' + (req ? ' *' : '') + '</label>'
